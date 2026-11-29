@@ -178,6 +178,48 @@ export async function bookSeat(
   return response.json();
 }
 
+export async function acceptBookingRequest(
+  listingId: string,
+  bookingId: string,
+  token?: string | null
+): Promise<{ message: string; booking: any; listing: any }> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/listings/${encodeURIComponent(listingId)}/bookings/${encodeURIComponent(bookingId)}/accept`,
+    {
+      method: 'POST',
+      headers: getAuthHeaders(token),
+    }
+  );
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error ?? `Failed to accept booking (${response.status})`);
+  }
+
+  return response.json();
+}
+
+export async function declineBookingRequest(
+  listingId: string,
+  bookingId: string,
+  token?: string | null
+): Promise<{ message: string; booking: any }> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/listings/${encodeURIComponent(listingId)}/bookings/${encodeURIComponent(bookingId)}/decline`,
+    {
+      method: 'POST',
+      headers: getAuthHeaders(token),
+    }
+  );
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error ?? `Failed to decline booking (${response.status})`);
+  }
+
+  return response.json();
+}
+
 export async function fetchListings(): Promise<any[]> {
   const response = await fetch(`${API_BASE_URL}/api/listings`);
   if (!response.ok) {

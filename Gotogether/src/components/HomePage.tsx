@@ -346,28 +346,15 @@ export default function HomePage() {
     const token = localStorage.getItem('gotogether_token');
     try {
       const res = await bookSeat(listing.id, 1, token);
-      setListings((prev) =>
-        prev.map((l) =>
-          l.id === listing.id
-            ? {
-                ...l,
-                seatsBooked: res.seatsBooked,
-                capacity: res.capacity,
-                status: res.status,
-              }
-            : l
-        )
-      );
-      const remaining = Math.max(0, res.capacity - res.seatsBooked);
       setBookingAlert({
         type: 'success',
-        message: `Seat booked successfully on "${listing.title}"! (${remaining} seat${remaining === 1 ? '' : 's'} remaining)`,
+        message: `Ride request sent to ${listing.host.name}! You will be confirmed once the host accepts.`,
       });
-      setTimeout(() => setBookingAlert(null), 5000);
+      setTimeout(() => setBookingAlert(null), 6000);
     } catch (err: any) {
       setBookingAlert({
         type: 'error',
-        message: err.message || 'Could not book seat',
+        message: err.message || 'Could not request seat',
       });
       setTimeout(() => setBookingAlert(null), 5000);
       throw err;

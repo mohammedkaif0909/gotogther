@@ -245,12 +245,12 @@ export function MatchCard({ listing, onMessageHost, onBookSeat }: MatchCardProps
             ) : justBooked ? (
               <>
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Booked!</span>
+                <span>Requested!</span>
               </>
             ) : (
               <>
                 <Ticket className="h-3.5 w-3.5" />
-                <span>Book Seat</span>
+                <span>Request Seat</span>
               </>
             )}
           </button>

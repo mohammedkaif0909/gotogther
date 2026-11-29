@@ -33,6 +33,8 @@ import {
   updateRideStatus,
   checkInPassenger,
   submitReview,
+  acceptBookingRequest,
+  declineBookingRequest,
   type HostedRide,
   type JoinedRide,
 } from '../lib/api';
@@ -251,6 +253,36 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
 
       telemetryIntervals.current[listingId] = interval;
       setTelemetryBroadcasting((prev) => ({ ...prev, [listingId]: true }));
+    }
+  };
+
+  // Accept or decline ride booking requests
+  const [actingBookingId, setActingBookingId] = useState<string | null>(null);
+
+  const handleAcceptRequest = async (listingId: string, bookingId: string) => {
+    setActingBookingId(bookingId);
+    const token = localStorage.getItem('gotogether_token');
+    try {
+      await acceptBookingRequest(listingId, bookingId, token);
+      await loadRides();
+    } catch (err: any) {
+      alert(err.message || 'Could not accept ride request');
+    } finally {
+      setActingBookingId(null);
+    }
+  };
+
+  const handleDeclineRequest = async (listingId: string, bookingId: string) => {
+    if (!window.confirm('Are you sure you want to decline this ride request?')) return;
+    setActingBookingId(bookingId);
+    const token = localStorage.getItem('gotogether_token');
+    try {
+      await declineBookingRequest(listingId, bookingId, token);
+      await loadRides();
+    } catch (err: any) {
+      alert(err.message || 'Could not decline ride request');
+    } finally {
+      setActingBookingId(null);
     }
   };
 
@@ -648,7 +680,7 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                   {/* Booked Passengers Section */}
                   <div className="glass-card mt-5 rounded-2xl p-4 border-white/10 bg-white/[0.03]">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Booked Passengers ({ride.bookings?.length ?? 0})
+                      Rider Bookings & Requests ({ride.bookings?.length ?? 0})
                     </h3>
 
                     {ride.bookings && ride.bookings.length > 0 ? (
@@ -656,7 +688,7 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                         {ride.bookings.map((b) => (
                           <div
                             key={b.id}
-                            className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                            className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                           >
                             <div className="flex items-center gap-3">
                               <UserAvatar
@@ -665,50 +697,98 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                                 size="md"
                               />
                               <div>
-                                <p className="text-xs font-bold text-white">{b.user.name}</p>
-                                <p className="text-[11px] text-slate-400">
-                                  {b.seats} seat(s) · Booked on{' '}
+                                <div className="flex items-center gap-2">
+                                  <p className="text-xs font-bold text-white">{b.user.name}</p>
+                                  {b.status === 'PENDING' ? (
+                                    <span className="glass-chip rounded-full px-2 py-0.5 text-[10px] font-bold text-amber-300 bg-amber-500/20 border-amber-500/40">
+                                      Awaiting Approval
+                                    </span>
+                                  ) : b.status === 'CONFIRMED' ? (
+                                    <span className="glass-chip rounded-full px-2 py-0.5 text-[10px] font-bold text-emerald-300 bg-emerald-500/20 border-emerald-500/40">
+                                      Accepted
+                                    </span>
+                                  ) : (
+                                    <span className="glass-chip rounded-full px-2 py-0.5 text-[10px] font-bold text-rose-300 bg-rose-500/20 border-rose-500/40">
+                                      {b.status}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  {b.seats} seat(s) · Requested on{' '}
                                   {new Date(b.createdAt).toLocaleDateString()}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                              {b.isCheckedIn ? (
-                                <span className="glass-chip inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 border-emerald-500/30">
-                                  <Check className="h-3 w-3" /> Checked In
-                                </span>
-                              ) : (
+                            <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
+                              {/* Host Action: Accept or Decline Pending Request */}
+                              {b.status === 'PENDING' && (
                                 <div className="flex items-center gap-2">
-                                  <input
-                                    type="text"
-                                    maxLength={4}
-                                    placeholder="4-digit PIN"
-                                    value={pinInputs[b.id] ?? ''}
-                                    onChange={(e) =>
-                                      setPinInputs((prev) => ({
-                                        ...prev,
-                                        [b.id]: e.target.value.replace(/\D/g, ''),
-                                      }))
-                                    }
-                                    className="glass-input w-28 rounded-xl px-2 py-1.5 text-center font-mono text-xs text-white uppercase placeholder-slate-500 outline-none"
-                                  />
                                   <button
                                     type="button"
-                                    disabled={
-                                      checkingInBookingId === b.id ||
-                                      pinInputs[b.id]?.length !== 4
-                                    }
-                                    onClick={() => handleVerifyPin(ride.id, b.id)}
-                                    className="glass-btn-primary rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                                    disabled={actingBookingId === b.id}
+                                    onClick={() => handleAcceptRequest(ride.id, b.id)}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50"
                                   >
-                                    {checkingInBookingId === b.id ? (
+                                    {actingBookingId === b.id ? (
                                       <Loader2 className="h-3 w-3 animate-spin" />
                                     ) : (
-                                      'Verify PIN'
+                                      <Check className="h-3.5 w-3.5" />
                                     )}
+                                    <span>Accept</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={actingBookingId === b.id}
+                                    onClick={() => handleDeclineRequest(ride.id, b.id)}
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/25 disabled:opacity-50"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                    <span>Decline</span>
                                   </button>
                                 </div>
+                              )}
+
+                              {b.status === 'CONFIRMED' && (
+                                <>
+                                  {b.isCheckedIn ? (
+                                    <span className="glass-chip inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 border-emerald-500/30">
+                                      <Check className="h-3 w-3" /> Checked In
+                                    </span>
+                                  ) : (
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="text"
+                                        maxLength={4}
+                                        placeholder="4-digit PIN"
+                                        value={pinInputs[b.id] ?? ''}
+                                        onChange={(e) =>
+                                          setPinInputs((prev) => ({
+                                            ...prev,
+                                            [b.id]: e.target.value.replace(/\D/g, ''),
+                                          }))
+                                        }
+                                        className="glass-input w-28 rounded-xl px-2 py-1.5 text-center font-mono text-xs text-white uppercase placeholder-slate-500 outline-none"
+                                      />
+                                      <button
+                                        type="button"
+                                        disabled={
+                                          checkingInBookingId === b.id ||
+                                          pinInputs[b.id]?.length !== 4
+                                        }
+                                        onClick={() => handleVerifyPin(ride.id, b.id)}
+                                        className="glass-btn-primary rounded-xl px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                                      >
+                                        {checkingInBookingId === b.id ? (
+                                          <Loader2 className="h-3 w-3 animate-spin" />
+                                        ) : (
+                                          'Verify PIN'
+                                        )}
+                                      </button>
+                                    </div>
+                                  )}
+                                </>
                               )}
 
                               <button
@@ -780,10 +860,17 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                         {ride.listing.type}
                       </span>
                       <h2 className="text-lg font-extrabold text-white">{ride.listing.title}</h2>
-                      <span className="glass-chip inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-0.5 text-xs font-bold text-emerald-300 border-emerald-500/30">
-                        <CheckCircle2 className="h-3 w-3" />
-                        {ride.bookingStatus || 'CONFIRMED'}
-                      </span>
+                      {ride.bookingStatus === 'PENDING' ? (
+                        <span className="glass-chip inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3 py-0.5 text-xs font-bold text-amber-300 border-amber-500/30">
+                          <Clock className="h-3 w-3" />
+                          Requested (Awaiting Host)
+                        </span>
+                      ) : (
+                        <span className="glass-chip inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-0.5 text-xs font-bold text-emerald-300 border-emerald-500/30">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {ride.bookingStatus || 'CONFIRMED'}
+                        </span>
+                      )}
                     </div>
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-slate-400">
@@ -851,8 +938,8 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                   </div>
                 </div>
 
-                {/* Stage 5: Passenger 4-Digit Boarding PIN Capsule */}
-                {ride.checkInPin && (
+                {/* Stage 5: Passenger 4-Digit Boarding PIN Capsule (Visible only once Host has ACCEPTED) */}
+                {ride.bookingStatus === 'CONFIRMED' && ride.checkInPin && (
                   <div className="glass-card mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl p-4 border-cyan-500/30 bg-cyan-500/10 shadow-[0_0_20px_rgba(6,182,212,0.15)]">
                     <div className="flex items-center gap-3">
                       <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
