@@ -348,7 +348,7 @@ export default function HomePage() {
               className="pointer-events-none absolute bottom-0 right-[-10%] -z-10 h-[450px] w-[450px] bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.1),transparent_70%)] blur-3xl"
             />
 
-            <div className="relative mx-auto max-w-6xl px-6">
+            <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
               <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
                 {/* Hero Left Content */}
                 <div className="lg:col-span-7">
@@ -559,7 +559,7 @@ export default function HomePage() {
               HOW TO USE THIS APP ("HOW IT WORKS" SECTION)
               ========================================================================= */}
           <section className="py-16 border-t border-white/10 bg-white/[0.01]">
-            <div className="mx-auto max-w-6xl px-6">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="text-center">
                 <span className="glass-chip rounded-full px-3 py-1 text-xs font-bold text-cyan-300 border-cyan-500/30 bg-cyan-500/10">
                   Step-by-Step Guide
@@ -760,7 +760,7 @@ export default function HomePage() {
               WHY CHOOSE GOTOGETHER (CORE VALUE PROPOSITION)
               ========================================================================= */}
           <section className="py-16">
-            <div className="mx-auto max-w-6xl px-6">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="text-center">
                 <span className="glass-chip rounded-full px-3 py-1 text-xs font-bold text-cyan-300 border-cyan-500/30 bg-cyan-500/10">
                   Built for Commuters
@@ -820,7 +820,7 @@ export default function HomePage() {
           {/* =========================================================================
               INTERACTIVE 7-DIMENSION ALGORITHM SIMULATOR
               ========================================================================= */}
-          <section className="mx-auto max-w-6xl px-6 py-6">
+          <section className="mx-auto max-w-6xl px-4 sm:px-6 py-6">
             <div className="glass-card rounded-3xl p-6 sm:p-8 border-white/15 shadow-2xl relative overflow-hidden">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-white/10 pb-6">
                 <div>
@@ -897,7 +897,7 @@ export default function HomePage() {
           {/* =========================================================================
               LIVE VEHICLE MATCHES SECTION
               ========================================================================= */}
-          <section id="live-rides-section" className="mx-auto max-w-6xl px-6 py-12 scroll-mt-24">
+          <section id="live-rides-section" className="mx-auto max-w-6xl px-4 sm:px-6 py-12 scroll-mt-24">
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <div className="flex items-center gap-2.5">
@@ -1135,7 +1135,7 @@ export default function HomePage() {
           {/* =========================================================================
               BOTTOM CALL-TO-ACTION (CTA) BANNER
               ========================================================================= */}
-          <section className="mx-auto max-w-6xl px-6 py-12">
+          <section className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
             <div className="glass-card relative overflow-hidden rounded-3xl p-8 sm:p-12 border-white/15 shadow-2xl text-center bg-gradient-to-r from-sky-500/10 via-cyan-500/10 to-emerald-500/10">
               <div
                 aria-hidden
@@ -1179,7 +1179,7 @@ export default function HomePage() {
               PROFESSIONAL MODERN FOOTER
               ========================================================================= */}
           <footer className="border-t border-white/10 py-12 text-xs text-slate-400 glass-nav">
-            <div className="mx-auto max-w-6xl px-6">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-white/10">
                 <div>
                   <div className="flex items-center gap-2">

@@ -345,7 +345,7 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
         onNavigateHome={onBackToHome}
       />
 
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-10">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <button

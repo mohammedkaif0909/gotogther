@@ -100,12 +100,12 @@ export function RoleSwitcher() {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         disabled={switching}
-        className={`glass-chip flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition hover:border-cyan-500/40 hover:bg-white/10 ${currentMeta.badgeBg}`}
+        className={`glass-chip flex items-center gap-1.5 sm:gap-2 rounded-xl px-2 sm:px-3 py-1 sm:py-1.5 text-xs font-semibold transition hover:border-cyan-500/40 hover:bg-white/10 ${currentMeta.badgeBg}`}
         aria-haspopup="true"
         aria-expanded={isOpen}
       >
         <IconComponent className={`h-3.5 w-3.5 ${currentMeta.color}`} />
-        <span>{currentMeta.label}</span>
+        <span className="text-[11px] sm:text-xs">{currentMeta.label}</span>
 
         {activeRole === 'driver' && (
           <span title={isVerifiedDriver ? 'Verified Driver' : 'Unverified Driver'}>
@@ -126,7 +126,7 @@ export function RoleSwitcher() {
 
       {/* Role Selection Dropdown Menu */}
       {isOpen && (
-        <div className="glass-modal absolute right-0 z-50 mt-2 w-56 origin-top-right rounded-2xl p-2 shadow-2xl">
+        <div className="glass-modal absolute right-0 z-50 mt-2 w-56 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl p-2 shadow-2xl">
           <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Switch Context
           </div>

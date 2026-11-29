@@ -70,39 +70,39 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
 
   return (
     <header className="sticky top-0 z-40 glass-nav transition-all duration-300">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-3 sm:px-6 py-2.5 sm:py-3.5">
         {/* Brand Logo with Ambient Cyan Glow */}
         <div
           onClick={onNavigateHome}
-          className={`group flex items-center gap-3 ${onNavigateHome ? 'cursor-pointer' : ''}`}
+          className={`group flex items-center gap-2 sm:gap-3 flex-shrink-0 ${onNavigateHome ? 'cursor-pointer' : ''}`}
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-sky-500 to-cyan-400 text-white shadow-lg shadow-cyan-500/30 ring-1 ring-white/25 transition duration-300 group-hover:scale-105 group-hover:shadow-cyan-400/50">
-            <Compass className="h-5 w-5 text-white animate-pulse" />
+          <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-tr from-sky-500 to-cyan-400 text-white shadow-lg shadow-cyan-500/30 ring-1 ring-white/25 transition duration-300 group-hover:scale-105 group-hover:shadow-cyan-400/50">
+            <Compass className="h-4 w-4 sm:h-5 sm:w-5 text-white animate-pulse" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-extrabold tracking-tight text-white drop-shadow-sm">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <span className="text-base sm:text-lg font-extrabold tracking-tight text-white drop-shadow-sm">
                 GoTogether
               </span>
-              <span className="rounded-full bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-[10px] font-bold text-cyan-300 backdrop-blur-md">
+              <span className="hidden sm:inline-flex rounded-full bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 text-[10px] font-bold text-cyan-300 backdrop-blur-md">
                 v2.0 Glass
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">Ride Matching & Commutes</p>
+            <p className="text-[11px] text-slate-400 hidden md:block">Ride Matching & Commutes</p>
           </div>
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
           {/* RBAC Role Context Switcher */}
           {isAuthenticated && <RoleSwitcher />}
 
-          {/* My Rides Navigation Button */}
+          {/* My Rides Navigation Button - Visible on md+ screens; also inside profile dropdown */}
           {onNavigateMyRides && (
             <button
               type="button"
               onClick={onNavigateMyRides}
-              className="glass-btn-secondary flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold"
+              className="glass-btn-secondary hidden md:flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold"
             >
               <Users className="h-3.5 w-3.5 text-cyan-400" />
               <span>My Rides</span>
@@ -113,18 +113,19 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
           <button
             type="button"
             onClick={onOpenCreateListing}
-            className="glass-btn-primary flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+            className="glass-btn-primary flex items-center gap-1 sm:gap-1.5 rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 text-xs font-bold"
+            title="Host a Ride"
           >
             <Plus className="h-4 w-4" />
-            <span>Host a Ride</span>
+            <span className="hidden sm:inline">Host a Ride</span>
           </button>
 
           {!isAuthenticated || !user ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
-                className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                className="flex items-center gap-1 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
               >
                 <UserIcon className="h-3.5 w-3.5 text-cyan-400" />
                 <span>Sign In</span>
@@ -132,7 +133,7 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
               <button
                 type="button"
                 onClick={() => onOpenAuth('register')}
-                className="glass-btn-secondary rounded-xl px-3.5 py-2 text-xs font-bold"
+                className="glass-btn-secondary rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold"
               >
                 Get Started
               </button>
@@ -142,11 +143,12 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
               <button
                 type="button"
                 onClick={() => setDropdownOpen((prev) => !prev)}
-                className="glass-chip flex items-center gap-2.5 rounded-2xl p-1.5 pl-2.5 transition hover:border-cyan-500/40 hover:bg-white/10"
+                className="glass-chip flex items-center gap-1.5 sm:gap-2.5 rounded-2xl p-1 sm:p-1.5 sm:pl-2.5 transition hover:border-cyan-500/40 hover:bg-white/10"
+                aria-label="User Profile and Settings"
               >
-                {/* Role Pill */}
+                {/* Role Pill - shown on desktop, hidden on compact mobile screens */}
                 <span
-                  className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  className={`hidden sm:inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                     ROLE_BADGE_STYLES[user.role]?.badgeClass ?? ''
                   }`}
                 >
@@ -161,12 +163,12 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
                   verified={user.isVerified}
                 />
 
-                <ChevronDown className="h-4 w-4 text-slate-400" />
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </button>
 
-              {/* Frosted Dropdown Menu */}
+              {/* Frosted Dropdown Menu - Mobile optimized with max-w */}
               {dropdownOpen && (
-                <div className="glass-modal absolute right-0 mt-2 w-64 rounded-2xl p-2.5 shadow-2xl z-50">
+                <div className="glass-modal absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl p-2.5 shadow-2xl z-50">
                   <div className="border-b border-white/10 p-3 flex items-center gap-3">
                     <UserAvatar
                       src={user.avatarUrl}
@@ -176,9 +178,18 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
                       ringClassName="ring-2 ring-cyan-400/50 shadow-md shadow-cyan-500/20"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-white leading-tight">
-                        {user.name}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-bold text-white leading-tight">
+                          {user.name}
+                        </p>
+                        <span
+                          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                            ROLE_BADGE_STYLES[user.role]?.badgeClass ?? ''
+                          }`}
+                        >
+                          {user.role}
+                        </span>
+                      </div>
                       <p className="truncate text-[11px] text-slate-400 mt-0.5">
                         {user.email}
                       </p>
@@ -191,6 +202,34 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
                   </div>
 
                   <div className="py-1.5 space-y-1">
+                    {/* Navigation shortcut for mobile users */}
+                    {onNavigateMyRides && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDropdownOpen(false);
+                          onNavigateMyRides();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
+                      >
+                        <Layers className="h-4 w-4 text-cyan-400" />
+                        My Rides & Bookings
+                      </button>
+                    )}
+
+                    {/* Quick Host ride shortcut for mobile */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        onOpenCreateListing();
+                      }}
+                      className="flex sm:hidden w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
+                    >
+                      <Plus className="h-4 w-4 text-cyan-400" />
+                      Host a New Ride
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -218,18 +257,6 @@ export function Navbar({ onOpenAuth, onOpenCreateListing, onNavigateMyRides, onN
                         Switch to {user.role === 'HOST' ? 'Traveler' : 'Host'}
                       </span>
                       <span className="text-[10px] text-slate-400 bg-white/5 px-1.5 py-0.5 rounded border border-white/10">⌘R</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDropdownOpen(false);
-                        onNavigateMyRides?.();
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/10 hover:text-white"
-                    >
-                      <Layers className="h-4 w-4 text-cyan-400" />
-                      My Rides & Bookings
                     </button>
                   </div>
 
