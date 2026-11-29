@@ -154,8 +154,15 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
       );
     };
 
+    const handleNewBooking = (data: any) => {
+      if (user && data.hostId === user.id) {
+        loadRides();
+      }
+    };
+
     socket.on('ride:status_updated', handleStatusUpdated);
     socket.on('passenger:checked_in', handlePassengerCheckedIn);
+    socket.on('host:new_booking', handleNewBooking);
 
     // Listen for live GPS telemetry pings
     joinedRides.forEach((r) => {
@@ -169,8 +176,9 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
     return () => {
       socket.off('ride:status_updated', handleStatusUpdated);
       socket.off('passenger:checked_in', handlePassengerCheckedIn);
+      socket.off('host:new_booking', handleNewBooking);
     };
-  }, [joinedRides]);
+  }, [joinedRides, user]);
 
   // Stage 5 State Machine Transition
   const handleTransitionStatus = async (
@@ -333,6 +341,28 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
       });
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to start conversation with host');
+    }
+  };
+
+  const handleStartChatWithPassenger = async (
+    listingId: string,
+    passengerId: string,
+    passengerName: string,
+    passengerAvatar?: string
+  ) => {
+    try {
+      const token = localStorage.getItem('gotogether_token');
+      const res = await getOrCreateMatchRequest(listingId, passengerId, token, passengerId);
+      setActiveChat({
+        matchRequestId: res.matchRequestId,
+        peer: res.peer || {
+          id: passengerId,
+          name: passengerName,
+          avatarUrl: passengerAvatar,
+        },
+      });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to start conversation with passenger');
     }
   };
 
@@ -678,6 +708,16 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                                   </button>
                                 </div>
                               )}
+
+                              <button
+                                type="button"
+                                onClick={() => handleStartChatWithPassenger(ride.id, b.user.id, b.user.name, b.user.avatarUrl)}
+                                className="glass-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                                title="Chat with passenger"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-cyan-400" />
+                                <span>Chat</span>
+                              </button>
 
                               {b.user.phone && (
                                 <span className="flex items-center gap-1 text-[11px] text-slate-300">

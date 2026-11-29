@@ -33,6 +33,8 @@ import {
   ShieldAlert,
   Smartphone,
   BadgeCheck,
+  Bell,
+  MessageCircle,
 } from 'lucide-react';
 import { MatchCard } from './MatchCard';
 import { ChatDrawer } from './ChatDrawer';
@@ -43,6 +45,7 @@ import { MyRidesPage } from './MyRidesPage';
 import { MatchScoreBadge } from './MatchScoreBadge';
 import { useAuth } from '../context/AuthContext';
 import { getProfessionalAvatarUrl } from '../utils/avatar';
+import { getSocket } from '../lib/socket';
 import type { MatchListing } from '../types/matching';
 import {
   searchListings,
@@ -146,10 +149,68 @@ export default function HomePage() {
   const [justCreated, setJustCreated] = useState<CreatedListing | null>(null);
   const [bookingAlert, setBookingAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  // Real-time host booking & chat notifications
+  const [hostNotification, setHostNotification] = useState<{
+    listingTitle: string;
+    passengerName: string;
+    seats: number;
+    checkInPin?: string;
+    listingId: string;
+  } | null>(null);
+
+  const [chatNotification, setChatNotification] = useState<{
+    senderName: string;
+    content: string;
+    matchRequestId: string;
+    peer: { id: string; name: string; avatarUrl?: string };
+  } | null>(null);
+
   // Auth modal states
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [authDefaultRole, setAuthDefaultRole] = useState<Role>('TRAVELER');
+
+  // Real-time Socket.IO notification listeners
+  useEffect(() => {
+    const socket = getSocket();
+
+    const handleNewBooking = (payload: any) => {
+      if (user && payload.hostId === user.id) {
+        setHostNotification({
+          listingTitle: payload.listingTitle,
+          passengerName: payload.passenger?.name || 'A passenger',
+          seats: payload.seats || 1,
+          checkInPin: payload.checkInPin,
+          listingId: payload.listingId,
+        });
+      }
+    };
+
+    const handleChatNotification = (payload: any) => {
+      if (user && payload.recipientId === user.id) {
+        if (!activeChat || activeChat.matchRequestId !== payload.matchRequestId) {
+          setChatNotification({
+            senderName: payload.senderName,
+            content: payload.content,
+            matchRequestId: payload.matchRequestId,
+            peer: {
+              id: payload.senderId,
+              name: payload.senderName,
+              avatarUrl: payload.senderAvatar,
+            },
+          });
+        }
+      }
+    };
+
+    socket.on('host:new_booking', handleNewBooking);
+    socket.on('chat:notification', handleChatNotification);
+
+    return () => {
+      socket.off('host:new_booking', handleNewBooking);
+      socket.off('chat:notification', handleChatNotification);
+    };
+  }, [user, activeChat]);
 
   // Debounce search query
   useEffect(() => {
@@ -264,6 +325,23 @@ export default function HomePage() {
 
   // Book seat handler
   const handleBookSeat = async (listing: MatchListing) => {
+    if (!isAuthenticated || !user) {
+      setBookingAlert({
+        type: 'error',
+        message: 'Please sign in or create an account to book your seat.',
+      });
+      handleOpenAuth('register');
+      throw new Error('Please sign in or create an account to book your seat.');
+    }
+
+    if (user.id === listing.host.id) {
+      setBookingAlert({
+        type: 'error',
+        message: 'You are the host of this ride and cannot book your own seat.',
+      });
+      throw new Error('You are the host of this ride and cannot book your own seat.');
+    }
+
     const token = localStorage.getItem('gotogether_token');
     try {
       const res = await bookSeat(listing.id, 1, token);
@@ -296,9 +374,23 @@ export default function HomePage() {
   };
 
   const handleStartConversation = async (listing: MatchListing) => {
+    if (!isAuthenticated || !user) {
+      setBookingAlert({
+        type: 'error',
+        message: 'Please sign in or create an account to chat with the host.',
+      });
+      handleOpenAuth('login');
+      return;
+    }
+
+    if (user.id === listing.host.id) {
+      setViewMyRides(true);
+      return;
+    }
+
     try {
       const token = localStorage.getItem('gotogether_token');
-      const res = await getOrCreateMatchRequest(listing.id, effectiveUserId, token);
+      const res = await getOrCreateMatchRequest(listing.id, user.id, token);
       setActiveChat({
         matchRequestId: res.matchRequestId,
         peer: res.peer || {
@@ -1262,6 +1354,99 @@ export default function HomePage() {
           </footer>
         </>
       )}
+
+      {/* Real-time Host Booking Notification Toast */}
+      <AnimatePresence>
+        {hostNotification && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-20 right-4 z-50 max-w-sm rounded-2xl border border-cyan-500/40 bg-[#0B0F19]/95 p-4 shadow-2xl backdrop-blur-xl ring-1 ring-cyan-500/30"
+          >
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-cyan-500/20 p-2.5 text-cyan-400">
+                <Bell className="h-5 w-5 animate-bounce" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  🎉 New Passenger Booked!
+                </h4>
+                <p className="mt-1 text-xs text-slate-300">
+                  <span className="font-semibold text-cyan-300">{hostNotification.passengerName}</span> has booked {hostNotification.seats} seat(s) on "{hostNotification.listingTitle}".
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHostNotification(null);
+                      setViewMyRides(true);
+                    }}
+                    className="glass-btn-primary rounded-lg px-3 py-1.5 text-xs font-bold"
+                  >
+                    View in My Rides
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHostNotification(null)}
+                    className="rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:text-white"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Real-time Chat Notification Toast */}
+      <AnimatePresence>
+        {chatNotification && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-20 left-4 z-50 max-w-sm rounded-2xl border border-cyan-500/40 bg-[#0B0F19]/95 p-4 shadow-2xl backdrop-blur-xl ring-1 ring-cyan-500/30"
+          >
+            <div className="flex items-start gap-3">
+              <div className="rounded-xl bg-cyan-500/20 p-2.5 text-cyan-400">
+                <MessageSquare className="h-5 w-5 animate-pulse" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-sm font-bold text-white">
+                  Message from {chatNotification.senderName}
+                </h4>
+                <p className="mt-1 text-xs text-slate-300 truncate">
+                  "{chatNotification.content}"
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveChat({
+                        matchRequestId: chatNotification.matchRequestId,
+                        peer: chatNotification.peer,
+                      });
+                      setChatNotification(null);
+                    }}
+                    className="glass-btn-primary rounded-lg px-3 py-1.5 text-xs font-bold"
+                  >
+                    Reply
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChatNotification(null)}
+                    className="rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:text-white"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Real-time Socket.IO Chat Drawer with valid matchRequestId */}
       {activeChat && (

@@ -250,6 +250,10 @@ async function handleBookSeat(req: Request, res: Response) {
       }
     }
 
+    if (!bookingUserId) {
+      return res.status(401).json({ error: 'Please sign in or create an account to book this ride' });
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       const listing = await tx.listing.findUnique({
         where: { id: listingId },
@@ -269,6 +273,13 @@ async function handleBookSeat(req: Request, res: Response) {
 
       if (!listing) {
         return { status: 404, body: { error: 'Listing not found' } };
+      }
+
+      if (listing.hostId === bookingUserId) {
+        return {
+          status: 400,
+          body: { error: 'You are the host of this ride and cannot book your own seat' },
+        };
       }
 
       if (listing.status === ListingStatus.FULL || listing.seatsBooked >= listing.capacity) {
@@ -359,6 +370,38 @@ async function handleBookSeat(req: Request, res: Response) {
             },
           });
 
+          // Ensure a MatchRequest and ChatRoom exists so passenger and host can chat
+          try {
+            const existingMatch = await tx.matchRequest.findUnique({
+              where: {
+                listingId_requesterId: {
+                  listingId,
+                  requesterId: bookingUserId,
+                },
+              },
+              include: { chatRoom: true },
+            });
+
+            if (!existingMatch) {
+              await tx.matchRequest.create({
+                data: {
+                  listingId,
+                  requesterId: bookingUserId,
+                  overallScore: 95,
+                  subScores: JSON.stringify([{ key: 'booked', value: 100, detail: 'Confirmed passenger' }]),
+                  status: 'CONFIRMED',
+                  chatRoom: { create: {} },
+                },
+              });
+            } else if (!existingMatch.chatRoom) {
+              await tx.chatRoom.create({
+                data: { matchRequestId: existingMatch.id },
+              });
+            }
+          } catch (err) {
+            // Non-fatal if matchRequest already exists
+          }
+
           // Stage 4: Auto-roster the confirmed passenger into the ride's Group Chat
           try {
             await tx.$executeRawUnsafe(
@@ -402,6 +445,19 @@ async function handleBookSeat(req: Request, res: Response) {
       };
       io?.emit('ride:seats_updated', payload);
       io?.to(`ride:${listingId}`).emit('ride:seats_updated', payload);
+
+      // Real-time instant notification to the host
+      if (result.body.booking?.user && result.body.listing?.hostId) {
+        io?.emit('host:new_booking', {
+          hostId: result.body.listing.hostId,
+          listingId,
+          listingTitle: result.body.listing.title,
+          passenger: result.body.booking.user,
+          seats: seatsToBook,
+          checkInPin: result.body.checkInPin,
+          remainingSeats: result.body.remainingSeats,
+        });
+      }
     }
 
     return res.status(result.status).json(result.body);

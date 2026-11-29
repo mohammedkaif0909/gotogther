@@ -94,6 +94,37 @@ export function registerChatHandlers(io: Server): void {
         });
 
         io.to(roomId).emit('receive_message', message);
+
+        // Notify the recipient in real-time across the app
+        const room = await prisma.chatRoom.findUnique({
+          where: { id: roomId },
+          include: {
+            matchRequest: {
+              include: {
+                listing: { select: { id: true, title: true, hostId: true } },
+              },
+            },
+          },
+        });
+
+        if (room?.matchRequest) {
+          const recipientId =
+            room.matchRequest.requesterId === senderId
+              ? room.matchRequest.listing.hostId
+              : room.matchRequest.requesterId;
+
+          io.emit('chat:notification', {
+            recipientId,
+            senderId,
+            senderName: message.sender.name,
+            senderAvatar: message.sender.avatarUrl,
+            content: trimmed,
+            matchRequestId: room.matchRequest.id,
+            listingId: room.matchRequest.listing.id,
+            listingTitle: room.matchRequest.listing.title,
+            createdAt: message.createdAt,
+          });
+        }
       } catch (error) {
         console.error('send_message failed', error);
         socket.emit('chat_error', { message: 'Could not send message' });

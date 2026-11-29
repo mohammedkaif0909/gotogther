@@ -208,38 +208,24 @@ matchesRouter.get('/listings/search', async (req: Request, res: Response) => {
  */
 matchesRouter.post('/match-requests', async (req: Request, res: Response) => {
   try {
-    const { listingId } = req.body ?? {};
+    const { listingId, passengerId } = req.body ?? {};
     if (!listingId) {
       return res.status(400).json({ error: 'listingId is required' });
     }
 
-    // Resolve traveler ID
-    let requesterId: string | null = (req.user?.userId || req.body?.requesterId) ?? null;
-    if (!requesterId && req.headers.authorization?.startsWith('Bearer ')) {
+    // Resolve caller user ID
+    let callerId: string | null = (req.user?.userId || req.body?.requesterId) ?? null;
+    if (!callerId && req.headers.authorization?.startsWith('Bearer ')) {
       try {
         const token = req.headers.authorization.split(' ')[1];
         const decoded = jwt.verify(token, JWT_SECRET) as AuthenticatedUserPayload;
-        requesterId = decoded.userId;
+        callerId = decoded.userId;
       } catch (err) {}
     }
 
-    if (!requesterId) {
-      requesterId = 'demo-current-user';
+    if (!callerId) {
+      callerId = 'demo-current-user';
     }
-
-    // Ensure requester exists in User table
-    await prisma.user.upsert({
-      where: { id: requesterId },
-      update: {},
-      create: {
-        id: requesterId,
-        name: 'You (Traveler)',
-        email: `${requesterId}@gotogether.local`,
-        password: 'demo-password',
-        role: 'TRAVELER',
-        avatarUrl: getProfessionalAvatarUrl(requesterId),
-      },
-    });
 
     const listing = await prisma.listing.findUnique({
       where: { id: listingId },
@@ -261,6 +247,29 @@ matchesRouter.post('/match-requests', async (req: Request, res: Response) => {
     if (!listing) {
       return res.status(404).json({ error: 'Listing not found' });
     }
+
+    // Determine requester vs host
+    // If the caller is the host, they are messaging a passenger (passengerId)
+    let requesterId = callerId;
+    let isCallerHost = listing.hostId === callerId;
+
+    if (isCallerHost && passengerId) {
+      requesterId = passengerId;
+    }
+
+    // Ensure requester exists in User table
+    await prisma.user.upsert({
+      where: { id: requesterId },
+      update: {},
+      create: {
+        id: requesterId,
+        name: 'You (Traveler)',
+        email: `${requesterId}@gotogether.local`,
+        password: 'demo-password',
+        role: 'TRAVELER',
+        avatarUrl: getProfessionalAvatarUrl(requesterId),
+      },
+    });
 
     // Check if MatchRequest already exists
     let matchRequest = await prisma.matchRequest.findUnique({
@@ -308,16 +317,32 @@ matchesRouter.post('/match-requests', async (req: Request, res: Response) => {
       matchRequest = { ...matchRequest, chatRoom };
     }
 
+    let peer = {
+      id: listing.host.id,
+      name: listing.host.name,
+      avatarUrl: listing.host.avatarUrl ?? getProfessionalAvatarUrl(listing.host.name),
+    };
+
+    if (isCallerHost) {
+      const passenger = await prisma.user.findUnique({
+        where: { id: requesterId },
+        select: { id: true, name: true, avatarUrl: true },
+      });
+      if (passenger) {
+        peer = {
+          id: passenger.id,
+          name: passenger.name,
+          avatarUrl: passenger.avatarUrl ?? getProfessionalAvatarUrl(passenger.name),
+        };
+      }
+    }
+
     return res.json({
       matchRequestId: matchRequest.id,
       chatRoomId: matchRequest.chatRoom?.id,
       matchRequest,
       listing,
-      peer: {
-        id: listing.host.id,
-        name: listing.host.name,
-        avatarUrl: listing.host.avatarUrl ?? getProfessionalAvatarUrl(listing.host.name),
-      },
+      peer,
     });
   } catch (error) {
     console.error('Failed to get or create match request:', error);

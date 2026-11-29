@@ -1,6 +1,22 @@
 import type { AuthResponse, LoginCredentials, RegisterPayload, Role, User } from '../types/auth';
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+function resolveApiBaseUrl(): string {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL.replace(/\/$/, '');
+  if (import.meta.env.VITE_API_BASE_URL) return import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '');
+  if (typeof window !== 'undefined') {
+    // If running inside Capacitor native container or non-dev localhost
+    const isCapacitor =
+      Boolean((window as any).Capacitor?.isNativePlatform?.()) ||
+      window.location.protocol === 'capacitor:' ||
+      (window.location.hostname === 'localhost' && window.location.port !== '5173');
+    if (isCapacitor) {
+      return 'https://gotogther.onrender.com';
+    }
+  }
+  return '';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export type ListingType = 'CAR' | 'BIKE';
 export type PaceLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
@@ -226,12 +242,13 @@ export interface MatchRequestInitResponse {
 export async function getOrCreateMatchRequest(
   listingId: string,
   requesterId?: string | null,
-  token?: string | null
+  token?: string | null,
+  passengerId?: string | null
 ): Promise<MatchRequestInitResponse> {
   const response = await fetch(`${API_BASE_URL}/api/match-requests`, {
     method: 'POST',
     headers: getAuthHeaders(token),
-    body: JSON.stringify({ listingId, requesterId }),
+    body: JSON.stringify({ listingId, requesterId, passengerId }),
   });
 
   if (!response.ok) {
