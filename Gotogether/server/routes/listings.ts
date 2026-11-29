@@ -416,7 +416,7 @@ async function handleBookSeat(req: Request, res: Response) {
           remainingSeats: Math.max(0, listing.capacity - listing.seatsBooked),
         },
       };
-    });
+    }, { maxWait: 15000, timeout: 25000 });
 
     if (result.status === 200) {
       const io = req.app.get('io');
@@ -543,7 +543,7 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/accept', verifyToken, asy
       } catch (err) {}
 
       return { updatedListing, updatedBooking };
-    });
+    }, { maxWait: 15000, timeout: 25000 });
 
     const io = req.app.get('io');
     const seatsPayload = {
