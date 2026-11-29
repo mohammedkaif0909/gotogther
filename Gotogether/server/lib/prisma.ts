@@ -9,8 +9,24 @@ if (typeof process.loadEnvFile === 'function' && !process.env.DATABASE_URL) {
   }
 }
 
+// Hardcoded fallback connection string for production deployment if Render dashboard environment variable is missing
+const DEFAULT_FALLBACK_DB_URL =
+  'postgresql://postgres:Hayath%408095855724@db.nqkteqjlslygjgsllgrk.supabase.co:5432/postgres?sslmode=require';
+
+const POOLER_FALLBACK_DB_URL =
+  'postgresql://postgres.nqkteqjlslygjgsllgrk:Hayath%408095855724@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require';
+
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = DEFAULT_FALLBACK_DB_URL;
+}
+if (!process.env.DIRECT_URL) {
+  process.env.DIRECT_URL = DEFAULT_FALLBACK_DB_URL;
+}
+
 function createPrismaClient() {
+  const connectionUrl = process.env.DATABASE_URL || DEFAULT_FALLBACK_DB_URL;
   const baseClient = new PrismaClient({
+    datasourceUrl: connectionUrl,
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
 
