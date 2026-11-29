@@ -49,7 +49,9 @@ interface MyRidesPageProps {
 
 export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: MyRidesPageProps) {
   const { user, isAuthenticated } = useAuth();
-  const [activeTab, setActiveTab] = useState<'HOSTED' | 'JOINED'>('JOINED');
+  const [activeTab, setActiveTab] = useState<'HOSTED' | 'JOINED'>(
+    user?.role === 'HOST' ? 'HOSTED' : 'JOINED'
+  );
   const [hostedRides, setHostedRides] = useState<HostedRide[]>([]);
   const [joinedRides, setJoinedRides] = useState<JoinedRide[]>([]);
   const [loading, setLoading] = useState(true);

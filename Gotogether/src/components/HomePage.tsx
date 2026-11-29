@@ -331,7 +331,7 @@ export default function HomePage() {
         message: 'Please sign in or create an account to book your seat.',
       });
       handleOpenAuth('register');
-      throw new Error('Please sign in or create an account to book your seat.');
+      return; // open auth modal; user must re-tap Book after signing in
     }
 
     if (user.id === listing.host.id) {
@@ -339,7 +339,8 @@ export default function HomePage() {
         type: 'error',
         message: 'You are the host of this ride and cannot book your own seat.',
       });
-      throw new Error('You are the host of this ride and cannot book your own seat.');
+      setTimeout(() => setBookingAlert(null), 4000);
+      return;
     }
 
     const token = localStorage.getItem('gotogether_token');

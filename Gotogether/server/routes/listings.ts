@@ -317,6 +317,22 @@ async function handleBookSeat(req: Request, res: Response) {
         };
       }
 
+      // Prevent duplicate booking BEFORE incrementing the seat count
+      if (bookingUserId) {
+        const existingBooking = await tx.booking.findFirst({
+          where: { listingId, userId: bookingUserId, status: 'CONFIRMED' },
+        });
+        if (existingBooking) {
+          return {
+            status: 400,
+            body: {
+              error: 'You have already booked a seat on this ride',
+              checkInPin: existingBooking.checkInPin,
+            },
+          };
+        }
+      }
+
       const newSeatsBooked = listing.seatsBooked + seatsToBook;
       const newStatus = newSeatsBooked >= listing.capacity ? ListingStatus.FULL : listing.status;
 
