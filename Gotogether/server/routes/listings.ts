@@ -254,197 +254,166 @@ async function handleBookSeat(req: Request, res: Response) {
       return res.status(401).json({ error: 'Please sign in or create an account to book this ride' });
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const listing = await tx.listing.findUnique({
-        where: { id: listingId },
-        include: {
-          host: {
-            select: {
-              id: true,
-              name: true,
-              avatarUrl: true,
-              ratingAvg: true,
-              tripsCompleted: true,
-              verificationStatus: true,
-            },
+    const listing = await prisma.listing.findUnique({
+      where: { id: listingId },
+      include: {
+        host: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+            ratingAvg: true,
+            tripsCompleted: true,
+            verificationStatus: true,
           },
         },
-      });
-
-      if (!listing) {
-        return { status: 404, body: { error: 'Listing not found' } };
-      }
-
-      if (listing.hostId === bookingUserId) {
-        return {
-          status: 400,
-          body: { error: 'You are the host of this ride and cannot book your own seat' },
-        };
-      }
-
-      if (listing.status === ListingStatus.FULL || listing.seatsBooked >= listing.capacity) {
-        return {
-          status: 400,
-          body: {
-            error: 'Listing is already full',
-            capacity: listing.capacity,
-            seatsBooked: listing.seatsBooked,
-            status: ListingStatus.FULL,
-          },
-        };
-      }
-
-      if (listing.status !== ListingStatus.OPEN) {
-        return {
-          status: 400,
-          body: {
-            error: `Listing is ${listing.status.toLowerCase()} and cannot be booked`,
-            status: listing.status,
-          },
-        };
-      }
-
-      const availableSeats = listing.capacity - listing.seatsBooked;
-      if (seatsToBook > availableSeats) {
-        return {
-          status: 400,
-          body: {
-            error: `Only ${availableSeats} seat(s) available. Cannot request ${seatsToBook} seat(s).`,
-            capacity: listing.capacity,
-            seatsBooked: listing.seatsBooked,
-            availableSeats,
-          },
-        };
-      }
-
-      // Prevent duplicate pending or confirmed booking for the same user
-      if (bookingUserId) {
-        const existingBooking = await tx.booking.findFirst({
-          where: {
-            listingId,
-            userId: bookingUserId,
-            status: { in: ['PENDING', 'CONFIRMED'] },
-          },
-        });
-        if (existingBooking) {
-          return {
-            status: 400,
-            body: {
-              error:
-                existingBooking.status === 'CONFIRMED'
-                  ? 'You are already confirmed on this ride'
-                  : 'You have already requested a seat on this ride (Awaiting Host Approval)',
-              status: existingBooking.status,
-              checkInPin: existingBooking.checkInPin,
-            },
-          };
-        }
-      }
-
-      // Create Booking record in PENDING state (Seats will be decremented only upon Host acceptance)
-      let bookingRecord = null;
-      let checkInPin = Math.floor(1000 + Math.random() * 9000).toString();
-
-      if (bookingUserId) {
-        const userExists = await tx.user.findUnique({ where: { id: bookingUserId } });
-        if (userExists) {
-          bookingRecord = await tx.booking.create({
-            data: {
-              listingId,
-              userId: bookingUserId,
-              seats: seatsToBook,
-              status: 'PENDING',
-              checkInPin,
-              isCheckedIn: false,
-            },
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  avatarUrl: true,
-                  phone: true,
-                  email: true,
-                },
-              },
-            },
-          });
-
-          // Ensure a MatchRequest and ChatRoom exists so passenger and host can coordinate
-          try {
-            const existingMatch = await tx.matchRequest.findUnique({
-              where: {
-                listingId_requesterId: {
-                  listingId,
-                  requesterId: bookingUserId,
-                },
-              },
-              include: { chatRoom: true },
-            });
-
-            if (!existingMatch) {
-              await tx.matchRequest.create({
-                data: {
-                  listingId,
-                  requesterId: bookingUserId,
-                  overallScore: 95,
-                  subScores: JSON.stringify([{ key: 'request', value: 100, detail: 'Ride request pending' }]),
-                  status: 'PENDING',
-                  chatRoom: { create: {} },
-                },
-              });
-            } else if (!existingMatch.chatRoom) {
-              await tx.chatRoom.create({
-                data: { matchRequestId: existingMatch.id },
-              });
-            }
-          } catch (err) {
-            // Non-fatal if matchRequest already exists
-          }
-        }
-      }
-
-      return {
-        status: 200,
-        body: {
-          message: 'Ride request submitted! Awaiting host approval.',
-          listing,
-          booking: bookingRecord,
-          status: 'PENDING',
-          seatsBooked: listing.seatsBooked,
-          capacity: listing.capacity,
-          remainingSeats: Math.max(0, listing.capacity - listing.seatsBooked),
-        },
-      };
+      },
     });
 
-    if (result.status === 200) {
+    if (!listing) {
+      return res.status(404).json({ error: 'Listing not found' });
+    }
+
+    if (listing.hostId === bookingUserId) {
+      return res.status(400).json({ error: 'You are the host of this ride and cannot book your own seat' });
+    }
+
+    if (listing.status === ListingStatus.FULL || listing.seatsBooked >= listing.capacity) {
+      return res.status(400).json({
+        error: 'Listing is already full',
+        capacity: listing.capacity,
+        seatsBooked: listing.seatsBooked,
+        status: ListingStatus.FULL,
+      });
+    }
+
+    if (listing.status !== ListingStatus.OPEN) {
+      return res.status(400).json({
+        error: `Listing is ${listing.status.toLowerCase()} and cannot be booked`,
+        status: listing.status,
+      });
+    }
+
+    const availableSeats = listing.capacity - listing.seatsBooked;
+    if (seatsToBook > availableSeats) {
+      return res.status(400).json({
+        error: `Only ${availableSeats} seat(s) available. Cannot request ${seatsToBook} seat(s).`,
+        capacity: listing.capacity,
+        seatsBooked: listing.seatsBooked,
+        availableSeats,
+      });
+    }
+
+    // Prevent duplicate pending, accepted or confirmed booking for the same user
+    const existingBooking = await prisma.booking.findFirst({
+      where: {
+        listingId,
+        userId: bookingUserId,
+        status: { in: ['PENDING', 'ACCEPTED', 'CONFIRMED'] },
+      },
+    });
+    if (existingBooking) {
+      return res.status(400).json({
+        error:
+          existingBooking.status === 'PENDING'
+            ? 'You have already requested a seat on this ride (Awaiting Host Approval)'
+            : 'You are already confirmed on this ride',
+        status: existingBooking.status,
+        checkInPin: existingBooking.checkInPin,
+      });
+    }
+
+    const checkInPin = Math.floor(1000 + Math.random() * 9000).toString();
+
+    // Perform atomic seat decrement and booking record creation inside one transaction with extended timeout
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const newSeatsBooked = listing.seatsBooked + seatsToBook;
+        const newStatus = newSeatsBooked >= listing.capacity ? ListingStatus.FULL : listing.status;
+
+        const updatedListing = await tx.listing.update({
+          where: { id: listingId },
+          data: {
+            seatsBooked: newSeatsBooked,
+            status: newStatus,
+          },
+        });
+
+        const bookingRecord = await tx.booking.create({
+          data: {
+            listingId,
+            userId: bookingUserId,
+            seats: seatsToBook,
+            status: 'PENDING',
+            checkInPin,
+            isCheckedIn: false,
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+                phone: true,
+                email: true,
+              },
+            },
+          },
+        });
+
+        return {
+          status: 201,
+          body: {
+            message: 'Ride request submitted! Awaiting host approval.',
+            listing: updatedListing,
+            booking: bookingRecord,
+            status: 'PENDING',
+            seatsBooked: updatedListing.seatsBooked,
+            capacity: updatedListing.capacity,
+            remainingSeats: Math.max(0, updatedListing.capacity - updatedListing.seatsBooked),
+          },
+        };
+      },
+      {
+        maxWait: 15000,
+        timeout: 20000,
+      }
+    );
+
+    if (result.status === 201 && result.body.booking?.user && result.body.listing?.hostId) {
       const io = req.app.get('io');
       // Real-time instant notification to the host to accept/decline
-      if (result.body.booking?.user && result.body.listing?.hostId) {
-        io?.emit('host:ride_requested', {
-          hostId: result.body.listing.hostId,
-          listingId,
-          listingTitle: result.body.listing.title,
-          passenger: result.body.booking.user,
-          bookingId: result.body.booking.id,
-          seats: seatsToBook,
-        });
-        io?.emit('host:new_booking', {
-          hostId: result.body.listing.hostId,
-          listingId,
-          listingTitle: result.body.listing.title,
-          passenger: result.body.booking.user,
-          seats: seatsToBook,
-          remainingSeats: result.body.remainingSeats,
-        });
-      }
+      io?.emit('host:ride_requested', {
+        hostId: result.body.listing.hostId,
+        listingId,
+        listingTitle: result.body.listing.title,
+        passenger: result.body.booking.user,
+        bookingId: result.body.booking.id,
+        seats: seatsToBook,
+      });
+      io?.emit('host:new_booking', {
+        hostId: result.body.listing.hostId,
+        listingId,
+        listingTitle: result.body.listing.title,
+        passenger: result.body.booking.user,
+        seats: seatsToBook,
+        remainingSeats: result.body.remainingSeats,
+      });
+      const seatsPayload = {
+        listingId,
+        seatsBooked: result.body.seatsBooked,
+        capacity: result.body.capacity,
+        remainingSeats: result.body.remainingSeats,
+        status: result.body.listing.status,
+      };
+      io?.emit('ride:seats_updated', seatsPayload);
+      io?.to(`ride:${listingId}`).emit('ride:seats_updated', seatsPayload);
     }
 
     return res.status(result.status).json(result.body);
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to book seat:', error);
-    return res.status(500).json({ error: 'Could not complete seat booking' });
+    return res.status(500).json({ error: error?.message ? `Could not complete seat booking: ${error.message}` : 'Could not complete seat booking' });
   }
 }
 
@@ -454,10 +423,9 @@ listingsRouter.post('/listings/book', handleBookSeat);
 /**
  * POST /api/listings/:id/bookings/:bookingId/accept
  * Host accepts a ride request:
- * - Updates Booking status to CONFIRMED
- * - Decrements available seats (increments seatsBooked on Listing)
- * - Sets Listing status to FULL if capacity is reached
- * - Emits real-time passenger & ride seat update sockets
+ * - Updates Booking status to ACCEPTED
+ * - Verifies seats are not already full
+ * - Emits real-time passenger & ride seat update sockets only after database write
  */
 listingsRouter.post('/listings/:id/bookings/:bookingId/accept', verifyToken, async (req: Request, res: Response) => {
   try {
@@ -489,62 +457,46 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/accept', verifyToken, asy
       return res.status(404).json({ error: 'Booking request not found' });
     }
 
-    if (booking.status === 'CONFIRMED') {
+    if (booking.status === 'ACCEPTED' || booking.status === 'CONFIRMED') {
       return res.status(400).json({ error: 'This booking has already been accepted' });
     }
 
-    const availableSeats = listing.capacity - listing.seatsBooked;
-    if (booking.seats > availableSeats) {
+    // Reject the accept if seats are already full
+    if (listing.seatsBooked > listing.capacity) {
       return res.status(400).json({
-        error: `Cannot accept: ride only has ${availableSeats} seat(s) remaining.`,
+        error: `Cannot accept: ride is full (${listing.seatsBooked}/${listing.capacity} seats).`,
       });
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const newSeatsBooked = listing.seatsBooked + booking.seats;
-      const newStatus = newSeatsBooked >= listing.capacity ? ListingStatus.FULL : listing.status;
-
-      const updatedListing = await tx.listing.update({
-        where: { id: listingId },
-        data: {
-          seatsBooked: newSeatsBooked,
-          status: newStatus,
-        },
-      });
-
-      const updatedBooking = await tx.booking.update({
-        where: { id: bookingId },
-        data: {
-          status: 'CONFIRMED',
-        },
-        include: {
-          user: {
-            select: { id: true, name: true, phone: true, email: true, avatarUrl: true },
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const updatedBooking = await tx.booking.update({
+          where: { id: bookingId },
+          data: {
+            status: 'ACCEPTED',
           },
-        },
-      });
+          include: {
+            user: {
+              select: { id: true, name: true, phone: true, email: true, avatarUrl: true },
+            },
+          },
+        });
 
-      // Update matchRequest status to CONFIRMED
-      await tx.matchRequest.updateMany({
-        where: { listingId, requesterId: booking.userId },
-        data: { status: 'CONFIRMED' },
-      }).catch(() => { });
+        // Update matchRequest status to ACCEPTED if present
+        await tx.matchRequest.updateMany({
+          where: { listingId, requesterId: booking.userId },
+          data: { status: 'ACCEPTED' },
+        }).catch(() => {});
 
-      // Add to group chat participants
-      try {
-        await tx.$executeRawUnsafe(
-          `INSERT INTO public.conversation_participants (conversation_id, user_id)
-           SELECT c.id, $1 FROM public.conversations c 
-           WHERE c.ride_id = $2 AND c.type = 'ride_group'
-           ON CONFLICT DO NOTHING`,
-          booking.userId,
-          listingId
-        );
-      } catch (err) { }
+        return { updatedListing: listing, updatedBooking };
+      },
+      {
+        maxWait: 15000,
+        timeout: 20000,
+      }
+    );
 
-      return { updatedListing, updatedBooking };
-    });
-
+    // Socket notifications emitted only after the database write succeeds
     const io = req.app.get('io');
     const seatsPayload = {
       listingId,
@@ -563,14 +515,14 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/accept', verifyToken, asy
       checkInPin: result.updatedBooking.checkInPin,
     });
 
-    return res.json({
+    return res.status(200).json({
       message: 'Ride request accepted! Seat is now confirmed.',
       booking: result.updatedBooking,
       listing: result.updatedListing,
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to accept booking request:', error);
-    return res.status(500).json({ error: 'Could not accept ride request' });
+    return res.status(500).json({ error: error?.message ? `Could not accept ride request: ${error.message}` : 'Could not accept ride request' });
   }
 });
 
@@ -578,6 +530,7 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/accept', verifyToken, asy
  * POST /api/listings/:id/bookings/:bookingId/decline
  * Host declines a ride request:
  * - Updates Booking status to CANCELLED
+ * - Restores reserved seats to available pool
  */
 listingsRouter.post('/listings/:id/bookings/:bookingId/decline', verifyToken, async (req: Request, res: Response) => {
   try {
@@ -596,33 +549,79 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/decline', verifyToken, as
       return res.status(403).json({ error: 'Only the host can decline ride requests' });
     }
 
-    const updatedBooking = await prisma.booking.update({
+    const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
-      data: { status: 'CANCELLED' },
-      include: {
-        user: { select: { id: true, name: true } },
-      },
     });
 
-    await prisma.matchRequest.updateMany({
-      where: { listingId, requesterId: updatedBooking.userId },
-      data: { status: 'REJECTED' },
-    }).catch(() => { });
+    if (!booking || booking.listingId !== listingId) {
+      return res.status(404).json({ error: 'Booking request not found' });
+    }
 
+    if (booking.status === 'CANCELLED') {
+      return res.status(400).json({ error: 'This booking is already cancelled' });
+    }
+
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const updatedBooking = await tx.booking.update({
+          where: { id: bookingId },
+          data: { status: 'CANCELLED' },
+          include: {
+            user: { select: { id: true, name: true } },
+          },
+        });
+
+        // Restore reserved seats
+        const newSeatsBooked = Math.max(0, listing.seatsBooked - booking.seats);
+        const newStatus = listing.status === ListingStatus.FULL ? ListingStatus.OPEN : listing.status;
+
+        const updatedListing = await tx.listing.update({
+          where: { id: listingId },
+          data: {
+            seatsBooked: newSeatsBooked,
+            status: newStatus,
+          },
+        });
+
+        await tx.matchRequest.updateMany({
+          where: { listingId, requesterId: booking.userId },
+          data: { status: 'REJECTED' },
+        }).catch(() => {});
+
+        return { updatedBooking, updatedListing };
+      },
+      {
+        maxWait: 15000,
+        timeout: 20000,
+      }
+    );
+
+    // Socket notifications emitted only after the database write succeeds
     const io = req.app.get('io');
+    const seatsPayload = {
+      listingId,
+      seatsBooked: result.updatedListing.seatsBooked,
+      capacity: result.updatedListing.capacity,
+      remainingSeats: Math.max(0, result.updatedListing.capacity - result.updatedListing.seatsBooked),
+      status: result.updatedListing.status,
+    };
+    io?.emit('ride:seats_updated', seatsPayload);
+    io?.to(`ride:${listingId}`).emit('ride:seats_updated', seatsPayload);
+
     io?.emit('booking:declined', {
       listingId,
       bookingId,
-      passengerId: updatedBooking.userId,
+      passengerId: booking.userId,
     });
 
-    return res.json({
+    return res.status(200).json({
       message: 'Ride request declined.',
-      booking: updatedBooking,
+      booking: result.updatedBooking,
+      listing: result.updatedListing,
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to decline booking request:', error);
-    return res.status(500).json({ error: 'Could not decline ride request' });
+    return res.status(500).json({ error: error?.message ? `Could not decline ride request: ${error.message}` : 'Could not decline ride request' });
   }
 });
 

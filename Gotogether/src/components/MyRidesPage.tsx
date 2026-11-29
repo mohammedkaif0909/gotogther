@@ -703,7 +703,7 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                                     <span className="glass-chip rounded-full px-2 py-0.5 text-[10px] font-bold text-amber-300 bg-amber-500/20 border-amber-500/40">
                                       Awaiting Approval
                                     </span>
-                                  ) : b.status === 'CONFIRMED' ? (
+                                  ) : (b.status === 'CONFIRMED' || b.status === 'ACCEPTED') ? (
                                     <span className="glass-chip rounded-full px-2 py-0.5 text-[10px] font-bold text-emerald-300 bg-emerald-500/20 border-emerald-500/40">
                                       Accepted
                                     </span>
@@ -750,7 +750,7 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                                 </div>
                               )}
 
-                              {b.status === 'CONFIRMED' && (
+                              {(b.status === 'CONFIRMED' || b.status === 'ACCEPTED') && (
                                 <>
                                   {b.isCheckedIn ? (
                                     <span className="glass-chip inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 border-emerald-500/30">
@@ -939,7 +939,7 @@ export function MyRidesPage({ onBackToHome, onOpenAuth, onOpenCreateListing }: M
                 </div>
 
                 {/* Stage 5: Passenger 4-Digit Boarding PIN Capsule (Visible only once Host has ACCEPTED) */}
-                {ride.bookingStatus === 'CONFIRMED' && ride.checkInPin && (
+                {(ride.bookingStatus === 'CONFIRMED' || ride.bookingStatus === 'ACCEPTED') && ride.checkInPin && (
                   <div className="glass-card mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl p-4 border-cyan-500/30 bg-cyan-500/10 shadow-[0_0_20px_rgba(6,182,212,0.15)]">
                     <div className="flex items-center gap-3">
                       <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">

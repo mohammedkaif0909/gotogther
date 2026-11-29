@@ -10,14 +10,13 @@ if (typeof process.loadEnvFile === 'function' && !process.env.DATABASE_URL) {
 }
 
 // In Render (Linux container), Render only has outbound IPv4. Direct Supabase (db.xxx) is IPv6-only on free tier.
-// The IPv4 pooler MUST be used in production on cloud platforms like Render.
+// The IPv4 pooler MUST be used in production on cloud platforms like Render (port 6543 with pgbouncer=true).
 const IPV4_POOLER_DB_URL =
-  'postgresql://postgres.nqkteqjlslygjgsllgrk:Hayath%408095855724@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require&connect_timeout=30';
+  'postgresql://postgres.nqkteqjlslygjgsllgrk:Hayath%408095855724@aws-1-ap-southeast-2.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true&connect_timeout=30';
 
 function getDatabaseUrl(): string {
-  // If running in production on Render (or if DATABASE_URL is not set or points to IPv6 direct)
   const envUrl = process.env.DATABASE_URL;
-  if (!envUrl || envUrl.includes('db.nqkteqjlslygjgsllgrk.supabase.co')) {
+  if (!envUrl || envUrl.includes('db.nqkteqjlslygjgsllgrk.supabase.co') || envUrl.includes(':5432/postgres')) {
     return IPV4_POOLER_DB_URL;
   }
   return envUrl;

@@ -36,11 +36,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { user: profile } = await fetchCurrentUser(storedToken);
         setUser(profile);
         setToken(storedToken);
-      } catch (error) {
-        console.warn('Session expired or invalid token:', error);
-        localStorage.removeItem(TOKEN_KEY);
-        setToken(null);
-        setUser(null);
+      } catch (error: any) {
+        console.warn('Session check encountered an error:', error);
+        const errMsg = String(error?.message || '');
+        // Only invalidate local session if the token is explicitly confirmed invalid or unauthorized
+        if (errMsg.includes('401') || errMsg.includes('403') || errMsg.includes('Invalid or expired token') || errMsg.includes('User not found')) {
+          localStorage.removeItem(TOKEN_KEY);
+          setToken(null);
+          setUser(null);
+        }
       } finally {
         setIsLoading(false);
       }

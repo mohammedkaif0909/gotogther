@@ -34,7 +34,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('unverified');
   const [loading, setLoading] = useState(true);
 
-  // Fetch RBAC profile from Supabase profiles table
+  // Fetch RBAC profile from Supabase profiles table or local auth session
   const fetchProfile = useCallback(async () => {
     if (!isAuthenticated || !authUser?.id) {
       setProfile(null);
@@ -49,35 +49,35 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     try {
       setLoading(true);
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', authUser.id)
-        .single();
+      const hasCustomAnonKey =
+        Boolean(import.meta.env.VITE_SUPABASE_ANON_KEY) &&
+        !String(import.meta.env.VITE_SUPABASE_ANON_KEY).includes('dummy_anon_key');
 
-      if (error && error.code !== 'PGRST116') {
-        // Fallback to authUser values if profiles table query fails
-        const legacyRole = authUser.role.toLowerCase() as UserRole;
-        const fallbackRoles: UserRole[] = [legacyRole || 'rider'];
-        setRoles(fallbackRoles);
-        setActiveRole(legacyRole || 'rider');
-        setIsVerifiedDriver(Boolean(authUser.isVerified));
-        return;
+      if (hasCustomAnonKey) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', authUser.id)
+          .single();
+
+        if (data && !error) {
+          setProfile(data as UserProfile);
+          setRoles(data.roles || ['rider']);
+          setActiveRole(data.active_role || 'rider');
+          setIsVerifiedDriver(Boolean(data.is_verified_driver));
+          setVerificationStatus((data.verification_status as VerificationStatus) || 'unverified');
+          return;
+        }
       }
 
-      if (data) {
-        setProfile(data as UserProfile);
-        setRoles(data.roles || ['rider']);
-        setActiveRole(data.active_role || 'rider');
-        setIsVerifiedDriver(Boolean(data.is_verified_driver));
-        setVerificationStatus((data.verification_status as VerificationStatus) || 'unverified');
-      } else {
-        // Default mapping if row does not exist yet
-        const defaultRole = (authUser.role?.toLowerCase() as UserRole) || 'rider';
-        setRoles([defaultRole]);
-        setActiveRole(defaultRole);
-        setIsVerifiedDriver(Boolean(authUser.isVerified));
-      }
+      // Default mapping directly from authUser session (Express JWT)
+      const isHost = authUser.role === 'HOST';
+      const defaultRole: UserRole = isHost ? 'driver' : 'rider';
+      const defaultRoles: UserRole[] = authUser.role === 'ADMIN' ? ['admin', 'driver', 'rider'] : [defaultRole];
+      setRoles(defaultRoles);
+      setActiveRole(defaultRole);
+      setIsVerifiedDriver(Boolean(authUser.isVerified));
+      setVerificationStatus(authUser.isVerified ? 'approved' : 'unverified');
     } catch (err) {
       console.warn('Could not fetch Supabase RBAC profile, using auth fallback:', err);
     } finally {
@@ -102,16 +102,22 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       setActiveRole(newRole);
 
       if (authUser?.id) {
-        const { error } = await supabase
-          .from('profiles')
-          .update({ active_role: newRole, updated_at: new Date().toISOString() })
-          .eq('id', authUser.id);
+        const hasCustomAnonKey =
+          Boolean(import.meta.env.VITE_SUPABASE_ANON_KEY) &&
+          !String(import.meta.env.VITE_SUPABASE_ANON_KEY).includes('dummy_anon_key');
 
-        if (error) {
-          console.error('Failed to sync active role to Supabase:', error.message);
-          // Rollback on failure
-          await fetchProfile();
-          throw error;
+        if (hasCustomAnonKey) {
+          const { error } = await supabase
+            .from('profiles')
+            .update({ active_role: newRole, updated_at: new Date().toISOString() })
+            .eq('id', authUser.id);
+
+          if (error) {
+            console.error('Failed to sync active role to Supabase:', error.message);
+            // Rollback on failure
+            await fetchProfile();
+            throw error;
+          }
         }
       }
     },
