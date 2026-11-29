@@ -110,51 +110,51 @@ listingsRouter.post(
   verifyToken,
   authorizeRoles(Role.HOST, Role.ORGANIZER, Role.ADMIN),
   async (req: Request, res: Response) => {
-  try {
-    const body = req.body as Partial<CreateListingBody>;
-    const validationError = validateBody(body);
-    if (validationError) {
-      return res.status(400).json({ error: validationError });
+    try {
+      const body = req.body as Partial<CreateListingBody>;
+      const validationError = validateBody(body);
+      if (validationError) {
+        return res.status(400).json({ error: validationError });
+      }
+
+      const host = await prisma.user.findUnique({ where: { id: body.hostId } });
+      if (!host) {
+        return res.status(404).json({ error: 'Host user not found' });
+      }
+
+      const listing = await prisma.listing.create({
+        data: {
+          type: body.type as ListingType,
+          hostId: body.hostId as string,
+          title: body.title as string,
+          description: body.description,
+          originLabel: body.originLabel as string,
+          originLatitude: body.originLatitude as number,
+          originLongitude: body.originLongitude as number,
+          destinationLabel: body.destinationLabel,
+          destinationLatitude: body.destinationLatitude,
+          destinationLongitude: body.destinationLongitude,
+          departureTime: new Date(body.departureTime as string),
+          returnTime: body.returnTime ? new Date(body.returnTime) : undefined,
+          capacity: body.capacity as number,
+          pricePerSeat: body.pricePerSeat,
+          currency: body.currency ?? 'INR',
+          paceLevel: body.paceLevel,
+          genderRestriction: body.genderRestriction,
+          tags: JSON.stringify(body.tags ?? []),
+        },
+      });
+
+      // Real-Time Broadcast to all searchers
+      const io = req.app.get('io');
+      io?.emit('ride:created', listing);
+
+      return res.status(201).json(listing);
+    } catch (error) {
+      console.error('Failed to create listing', error);
+      return res.status(500).json({ error: 'Could not create listing' });
     }
-
-    const host = await prisma.user.findUnique({ where: { id: body.hostId } });
-    if (!host) {
-      return res.status(404).json({ error: 'Host user not found' });
-    }
-
-    const listing = await prisma.listing.create({
-      data: {
-        type: body.type as ListingType,
-        hostId: body.hostId as string,
-        title: body.title as string,
-        description: body.description,
-        originLabel: body.originLabel as string,
-        originLatitude: body.originLatitude as number,
-        originLongitude: body.originLongitude as number,
-        destinationLabel: body.destinationLabel,
-        destinationLatitude: body.destinationLatitude,
-        destinationLongitude: body.destinationLongitude,
-        departureTime: new Date(body.departureTime as string),
-        returnTime: body.returnTime ? new Date(body.returnTime) : undefined,
-        capacity: body.capacity as number,
-        pricePerSeat: body.pricePerSeat,
-        currency: body.currency ?? 'INR',
-        paceLevel: body.paceLevel,
-        genderRestriction: body.genderRestriction,
-        tags: JSON.stringify(body.tags ?? []),
-      },
-    });
-
-    // Real-Time Broadcast to all searchers
-    const io = req.app.get('io');
-    io?.emit('ride:created', listing);
-
-    return res.status(201).json(listing);
-  } catch (error) {
-    console.error('Failed to create listing', error);
-    return res.status(500).json({ error: 'Could not create listing' });
-  }
-});
+  });
 
 /**
  * GET /api/listings
@@ -233,8 +233,8 @@ async function handleBookSeat(req: Request, res: Response) {
 
     const seatsToBook =
       typeof req.body?.seats === 'number' &&
-      Number.isInteger(req.body.seats) &&
-      req.body.seats > 0
+        Number.isInteger(req.body.seats) &&
+        req.body.seats > 0
         ? req.body.seats
         : 1;
 
@@ -528,7 +528,7 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/accept', verifyToken, asy
       await tx.matchRequest.updateMany({
         where: { listingId, requesterId: booking.userId },
         data: { status: 'CONFIRMED' },
-      }).catch(() => {});
+      }).catch(() => { });
 
       // Add to group chat participants
       try {
@@ -540,7 +540,7 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/accept', verifyToken, asy
           booking.userId,
           listingId
         );
-      } catch (err) {}
+      } catch (err) { }
 
       return { updatedListing, updatedBooking };
     });
@@ -607,7 +607,7 @@ listingsRouter.post('/listings/:id/bookings/:bookingId/decline', verifyToken, as
     await prisma.matchRequest.updateMany({
       where: { listingId, requesterId: updatedBooking.userId },
       data: { status: 'REJECTED' },
-    }).catch(() => {});
+    }).catch(() => { });
 
     const io = req.app.get('io');
     io?.emit('booking:declined', {
@@ -693,14 +693,14 @@ listingsRouter.put('/listings/:id/status', verifyToken, async (req: Request, res
       await prisma.user.update({
         where: { id: listing.hostId },
         data: { tripsCompleted: { increment: 1 } },
-      }).catch(() => {});
+      }).catch(() => { });
 
       try {
         await prisma.$executeRawUnsafe(
           `UPDATE public.conversations SET is_closed = true WHERE ride_id = $1`,
           id
         );
-      } catch (err) {}
+      } catch (err) { }
     }
 
     // Socket.IO Broadcast to all subscribers and riders
