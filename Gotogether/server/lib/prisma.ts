@@ -9,22 +9,25 @@ if (typeof process.loadEnvFile === 'function' && !process.env.DATABASE_URL) {
   }
 }
 
-// Hardcoded fallback connection string for production deployment if Render dashboard environment variable is missing
-const DEFAULT_FALLBACK_DB_URL =
-  'postgresql://postgres:Hayath%408095855724@db.nqkteqjlslygjgsllgrk.supabase.co:5432/postgres?sslmode=require';
+// In Render (Linux container), Render only has outbound IPv4. Direct Supabase (db.xxx) is IPv6-only on free tier.
+// The IPv4 pooler MUST be used in production on cloud platforms like Render.
+const IPV4_POOLER_DB_URL =
+  'postgresql://postgres.nqkteqjlslygjgsllgrk:Hayath%408095855724@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require&connect_timeout=30';
 
-const POOLER_FALLBACK_DB_URL =
-  'postgresql://postgres.nqkteqjlslygjgsllgrk:Hayath%408095855724@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres?sslmode=require';
+function getDatabaseUrl(): string {
+  // If running in production on Render (or if DATABASE_URL is not set or points to IPv6 direct)
+  const envUrl = process.env.DATABASE_URL;
+  if (!envUrl || envUrl.includes('db.nqkteqjlslygjgsllgrk.supabase.co')) {
+    return IPV4_POOLER_DB_URL;
+  }
+  return envUrl;
+}
 
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = DEFAULT_FALLBACK_DB_URL;
-}
-if (!process.env.DIRECT_URL) {
-  process.env.DIRECT_URL = DEFAULT_FALLBACK_DB_URL;
-}
+process.env.DATABASE_URL = getDatabaseUrl();
+process.env.DIRECT_URL = getDatabaseUrl();
 
 function createPrismaClient() {
-  const connectionUrl = process.env.DATABASE_URL || DEFAULT_FALLBACK_DB_URL;
+  const connectionUrl = getDatabaseUrl();
   const baseClient = new PrismaClient({
     datasourceUrl: connectionUrl,
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
